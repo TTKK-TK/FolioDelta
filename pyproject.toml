@@ -14,3 +14,6 @@ foliodelta = "foliodelta.cli:main"
 
 [tool.setuptools]
 packages = ["foliodelta"]
+
+[tool.setuptools.package-data]
+foliodelta = ["ui/*.html", "ui/*.css", "ui/*.js"]

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="folio-token" content="__FOLIO_TOKEN__" />
+    <title>FolioDelta · 本地 Word 对照</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header><strong>FolioDelta</strong><span>本机工作台</span></header>
+    <main>
+      <h1>Word 文档对照</h1>
+      <p>选定两份 DOCX，逐项查看段落、表格、公式和已有修订。</p>
+      <form id="compare">
+        <div class="pair">
+          <fieldset>
+            <legend>原稿</legend>
+            <label for="before">Word 文件</label
+            ><input id="before" type="file" required accept=".docx" /><label for="beforeView"
+              >怎样读取已有修订</label
+            ><select id="beforeView">
+              <option value="accepted">接受修订后的内容</option>
+              <option value="original">修订前的原始内容</option>
+            </select>
+          </fieldset>
+          <fieldset>
+            <legend>修订稿</legend>
+            <label for="after">Word 文件</label
+            ><input id="after" type="file" required accept=".docx" /><label for="afterView"
+              >怎样读取已有修订</label
+            ><select id="afterView">
+              <option value="accepted">接受修订后的内容</option>
+              <option value="original">修订前的原始内容</option>
+            </select>
+          </fieldset>
+        </div>
+        <div class="actions">
+          <label><input type="checkbox" id="equal" /> 包含相同内容</label
+          ><button id="go">生成对照报告</button
+          ><a id="download" download="foliodelta-report.html" hidden>保存 HTML 报告 ↓</a>
+        </div>
+      </form>
+      <p id="status" role="status">文件只发送到这台电脑上的 FolioDelta 进程。</p>
+      <iframe id="report" sandbox="allow-scripts allow-modals" title="Word 文档差异报告" hidden></iframe>
+    </main>
+    <script src="./app.js" defer></script>
+  </body>
+</html>

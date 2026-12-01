@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#faf7ef" />
+    <title>FolioDelta · Word 文档对照</title>
+    <link rel="stylesheet" href="./site.css" />
+    <meta
+      name="description"
+      content="比较两份 DOCX 的文字、表格、原生公式和修订，制作一份可以离线查阅的报告。"
+    />
+  </head>
+  <body>
+    <header>
+      <a href="#main" class="brand">Folio<span>Delta</span></a>
+      <nav>
+        <a href="./report.html">示例报告</a><a href="https://github.com/TTKK-TK/FolioDelta">GitHub ↗</a>
+      </nav>
+    </header>
+    <main id="main">
+      <section class="hero">
+        <div class="lead">
+          <span class="type">DOCX 版本对照</span>
+          <h1>两份 Word，<br />改动在哪？</h1>
+          <p>逐项比较段落、表格、页眉页脚和原生公式。生成的对照报告可以单独保存、搜索和打印。</p>
+          <div class="buttons">
+            <a class="primary" href="./report.html">打开示例报告 ↗</a
+            ><a class="secondary" href="#local">比较自己的文档 ↓</a>
+          </div>
+        </div>
+        <figure class="proof">
+          <img
+            src="./examples/after-preview.png"
+            alt="修订稿在 Word 中的真实页面，含新增观察点和新版公式"
+          />
+          <figcaption>修订稿 · Word 实际排版</figcaption>
+        </figure>
+      </section>
+      <section id="example">
+        <div class="section-title">
+          <h2>这次改了什么</h2>
+          <span>河岸观察活动安排 · 原创教学样稿</span>
+        </div>
+        <div class="examples">
+          <article>
+            <h3>集合时间</h3>
+            <p><del>08:30</del> <ins>09:00</ins></p>
+            <small>已有修订可按接受后或修订前的内容读取。</small>
+          </article>
+          <article>
+            <h3>观察点表格</h3>
+            <p>石桥 <del>12</del> <ins>18</ins> 分钟</p>
+            <small>「柳树湾」是一行新增记录，原有木栈道一行仍对应原稿。</small>
+          </article>
+          <article>
+            <h3>平均停留时间</h3>
+            <p><del>T / n</del> <ins>T / (n + 1)</ins></p>
+            <small>报告记录了 Word 原生公式的内容和结构变化。</small>
+          </article>
+        </div>
+        <div class="sources">
+          <a href="./examples/before.docx" download>下载初稿 DOCX ↓</a
+          ><a href="./examples/after.docx" download>下载修订稿 DOCX ↓</a
+          ><a href="./report.html">查看完整逐项对照 ↗</a>
+        </div>
+      </section>
+      <section id="local">
+        <h2>在自己的电脑上比较</h2>
+        <p>
+          需要 Python 3.10 或更新版本。下载单文件工具，在下载目录运行下面的命令，再在本地页面选两份文档。
+        </p>
+        <div class="install">
+          <a class="primary" href="./downloads/foliodelta.pyz" download>下载 FolioDelta ↓</a
+          ><code>python foliodelta.pyz serve --open</code>
+        </div>
+        <a class="hash" href="./downloads/foliodelta.pyz.sha256">核对 SHA-256</a>
+      </section>
+    </main>
+    <footer>
+      FolioDelta · Python 标准库实现
+      <a href="https://github.com/TTKK-TK/FolioDelta/issues">反馈问题 ↗</a>
+    </footer>
+  </body>
+</html>

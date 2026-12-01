@@ -1,0 +1,47 @@
+# FolioDelta · Word 文档对照
+
+在自己的电脑上比较两份 DOCX，找出文字、表格、段落位置、页眉页脚和原生公式的变化。结果是一份独立的 HTML，可以搜索、筛选和打印。
+
+**[查看真实样稿的对照报告](https://ttkk-tk.github.io/FolioDelta/report.html)**　·　[下载单文件工具](https://ttkk-tk.github.io/FolioDelta/downloads/foliodelta.pyz)　·　[检查文件摘要](https://ttkk-tk.github.io/FolioDelta/downloads/foliodelta.pyz.sha256)
+
+## 直接使用
+
+电脑需要 Python 3.10 或更新版本。在下载目录运行下面的命令，会打开一个仅限本机访问的页面。选择两份 Word 文件后，可以保存报告。
+
+```sh
+python foliodelta.pyz serve --open
+```
+
+也可以直接比较、检查结构，或把有改动作为 CI 条件：
+
+```sh
+python foliodelta.pyz compare before.docx after.docx --format html -o report.html
+python foliodelta.pyz inspect after.docx --view original --output original.json
+python foliodelta.pyz compare before.docx after.docx --fail-on-change
+```
+
+从源码运行时，把 `python foliodelta.pyz` 换成 `python -m foliodelta` 即可。工具只依赖 Python 标准库。比较默认读出接受修订后的内容；`--before-view` 和 `--after-view` 可分别设为 `original` 或 `accepted`。
+
+## 看一个真实可复算的例子
+
+仓库自带两份原创《河岸观察活动安排》。初稿写着 **08:30** 集合，修订稿通过 Word 原生修订改为 **09:00**。石桥停留时间从 12 改为 18 分钟，表格新增一行，平均停留时间公式的分母从 n 改为 n+1。
+
+运行 `python -m foliodelta compare examples/before.docx examples/after.docx`，结果是 **8 块新增、4 块修改、1 段移动、29 块相同**。新增的表格行、单元格和其中的段落各自计数。文件可用 [生成脚本](tools/make_examples.py) 重新制作。
+
+| 能比较什么 | 读法 |
+| --- | --- |
+| 正文与表格 | 按故事区、表、行、格及段落对齐；位置用于定位。 |
+| 文字与公式 | 比较文字，并用原生数学结构指纹识别同字不同式。 |
+| 已有修订 | 可独立选择读每份文件的修订前或接受后视图。 |
+| 排版与图像 | 本工具比较文档结构；视觉布局仍由 Word 渲染，未支持的结构出现在诊断信息中。 |
+
+[Word 读取边界](docs/READING.md) · [差异对齐方法](docs/COMPARISON.md) · [报告使用说明](docs/REPORT.md)
+
+## 开发和测试
+
+```sh
+python -m unittest discover -s tests -v
+python tools/build_site.py --check
+```
+
+**English:** FolioDelta compares Word documents locally and generates a standalone HTML report. It reads revision views, nested tables, relationship-linked headers and footers, and native Office mathematics. The Python zipapp runs without third-party dependencies.

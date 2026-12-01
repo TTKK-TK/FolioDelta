@@ -1,0 +1,290 @@
+:root {
+  color-scheme: light;
+  --paper: #faf7ef;
+  --ink: #272821;
+  --muted: #66695c;
+  --line: #d3d2c3;
+  --green: #284d3d;
+  --brick: #a2533f;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    15px/1.6 'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+a:focus-visible {
+  outline: 3px solid #36847c;
+  outline-offset: 4px;
+}
+header,
+main,
+footer {
+  max-width: 1240px;
+  margin: auto;
+  padding-inline: clamp(18px, 5vw, 68px);
+}
+header {
+  height: 65px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  font:
+    bold 30px Georgia,
+    serif;
+  letter-spacing: -1.5px;
+}
+.brand span {
+  color: var(--green);
+}
+nav,
+.buttons,
+.sources,
+.install {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+nav a,
+.sources a,
+.hash,
+footer a {
+  font-size: 13px;
+  color: var(--green);
+}
+nav a:hover,
+.sources a:hover,
+.hash:hover,
+footer a:hover {
+  text-decoration: underline;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 0.83fr;
+  gap: 34px;
+  align-items: center;
+  padding: 30px 0 28px;
+}
+.type {
+  font:
+    600 12px Consolas,
+    monospace;
+  letter-spacing: 0.08em;
+  color: var(--green);
+}
+h1 {
+  font:
+    700 clamp(44px, 6vw, 78px) / 1.06 Georgia,
+    'SimSun',
+    serif;
+  letter-spacing: -0.075em;
+  margin: 15px 0 18px;
+}
+.lead p {
+  max-width: 31em;
+  color: var(--muted);
+  margin: 0 0 23px;
+}
+.primary,
+.secondary {
+  display: inline-block;
+  border: 1px solid var(--green);
+  padding: 9px 15px;
+  border-radius: 3px;
+  font-weight: 650;
+  font-size: 13px;
+}
+.primary {
+  color: white;
+  background: var(--green);
+}
+.secondary {
+  color: var(--green);
+}
+.proof {
+  margin: 0;
+  position: relative;
+  height: 360px;
+  overflow: hidden;
+  background: #dde3d9;
+  border: 1px solid #c7cfc4;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 20px 20px 0;
+}
+.proof img {
+  display: block;
+  width: min(85%, 340px);
+  height: auto;
+  box-shadow: 0 6px 18px #35423733;
+}
+.proof figcaption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  text-align: center;
+  background: #e5e9dfed;
+  padding: 4px;
+  font-size: 11px;
+  color: var(--green);
+}
+.section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+h2 {
+  font-size: 23px;
+  margin: 0;
+  letter-spacing: -0.045em;
+}
+.section-title span,
+small,
+.hash,
+footer {
+  color: var(--muted);
+  font-size: 12px;
+}
+.examples {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 12px 0 6px;
+  border-block: 1px solid var(--line);
+}
+article {
+  padding: 15px 18px 15px 0;
+}
+article + article {
+  border-left: 1px solid var(--line);
+  padding-left: 18px;
+}
+h3 {
+  font-size: 15px;
+  margin: 0;
+}
+article p {
+  font:
+    600 20px/1.4 Georgia,
+    'Microsoft YaHei',
+    serif;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+del {
+  color: var(--brick);
+  background: #f2e3d9;
+}
+ins {
+  color: var(--green);
+  background: #e0eadb;
+  text-decoration: none;
+}
+small {
+  display: block;
+}
+.sources {
+  gap: 20px;
+  margin: 8px 0 22px;
+}
+#local {
+  border: 1px solid var(--line);
+  padding: 18px 21px;
+  background: #f0efe5;
+}
+#local p {
+  color: var(--muted);
+  margin: 6px 0 12px;
+}
+.install code {
+  padding: 8px 11px;
+  overflow-wrap: anywhere;
+  background: white;
+  border: 1px solid var(--line);
+}
+.hash {
+  display: inline-block;
+  margin-top: 8px;
+}
+footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 16px 24px;
+}
+@media (max-width: 700px) {
+  header {
+    height: 52px;
+  }
+  .hero {
+    gap: 14px;
+    grid-template-columns: 1fr 0.63fr;
+  }
+  .proof {
+    height: 248px;
+    padding: 10px 2px;
+  }
+  .proof img {
+    width: 96%;
+  }
+  .examples {
+    grid-template-columns: 1fr;
+  }
+  article,
+  article + article {
+    border: 0;
+    padding: 9px 0;
+  }
+  article + article {
+    border-top: 1px solid var(--line);
+  }
+  .section-title {
+    flex-wrap: wrap;
+  }
+  .sources {
+    gap: 9px;
+  }
+}
+@media (max-width: 480px) {
+  .hero {
+    grid-template-columns: 1fr;
+    padding-top: 17px;
+  }
+  .proof {
+    height: 205px;
+  }
+  .proof img {
+    width: 65%;
+  }
+  h1 {
+    font-size: 45px;
+  }
+  .buttons {
+    gap: 6px;
+  }
+  .lead p {
+    margin-bottom: 12px;
+  }
+  .install code {
+    font-size: 12px;
+  }
+  .brand {
+    font-size: 25px;
+  }
+}

@@ -1,0 +1,51 @@
+"""Refresh the exact sample report, portable app, and checksum served by GitHub Pages."""
+
+import argparse
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from build_zipapp import build
+from foliodelta.compare import compare_documents
+from foliodelta.ooxml import read_docx
+from foliodelta.report import render_html
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    check = parser.parse_args().check
+    a = read_docx(ROOT / "examples" / "before.docx")
+    b = read_docx(ROOT / "examples" / "after.docx")
+    result = compare_documents(a, b, include_equal=True)
+    html = render_html(
+        result,
+        before_name="河岸观察活动安排 · 初稿",
+        after_name="河岸观察活动安排 · 修订稿",
+    ).encode("utf-8")
+    with tempfile.TemporaryDirectory() as temp:
+        app = Path(temp) / "foliodelta.pyz"
+        build(app)
+        assets = {
+            ROOT / "report.html": html,
+            ROOT / "downloads" / app.name: app.read_bytes(),
+            ROOT / "downloads" / (app.name + ".sha256"): app.with_name(
+                app.name + ".sha256"
+            ).read_bytes(),
+        }
+        for target, content in assets.items():
+            if check:
+                if not target.is_file() or target.read_bytes() != content:
+                    raise SystemExit(
+                        "Stale generated asset: " + target.relative_to(ROOT).as_posix()
+                    )
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(content)
+    print("Verified" if check else "Generated", result["summary"])
+
+
+if __name__ == "__main__":
+    main()

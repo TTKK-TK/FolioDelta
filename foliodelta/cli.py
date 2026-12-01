@@ -143,6 +143,8 @@ def _summary(report):
             text = text[:87] + "…"
         if row.get("figure_changed"):
             text += " [figure: " + ", ".join(row["figure_fields"]) + "]"
+        if row.get("link_changed"):
+            text += " [link: " + ", ".join(row["link_fields"]) + "]"
         lines.append(
             f"{row['change']:8} {row['story']}  {old.get('locator', '—')} → {new.get('locator', '—')}  {text}"
         )

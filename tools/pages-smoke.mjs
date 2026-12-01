@@ -160,6 +160,20 @@ try {
   await local.locator('#filter-aspect').selectOption('figure');
   assert.equal(await local.locator('article:visible').count(), 2);
   await offline.close();
+  const links = await compareFixture(page, doc('links/links-before.docx'), doc('links/links-after.docx'), 'accepted', true);
+  assert.equal(links.data.rows.filter(row => row.link_changed).length, 4);
+  await frame.locator('#filter-aspect').selectOption('link');
+  assert.equal(await frame.locator('article:visible').count(), 4);
+  assert.equal(await frame.locator('.link-record a, [href*="example.invalid"], [src*="example.invalid"]').count(), 0);
+  await frame.locator('#search').fill('PierEast');
+  assert.equal(await frame.locator('article:visible').count(), 1);
+  const linkOffline = await browser.newContext({ offline: true });
+  const linkPage = await linkOffline.newPage();
+  await linkPage.goto(pathToFileURL(links.html.path).href);
+  await linkPage.locator('#filter-aspect').selectOption('link');
+  assert.equal(await linkPage.locator('article:visible').count(), 4);
+  assert.equal(await linkPage.locator('.link-record a, a[href*="example.invalid"]').count(), 0);
+  await linkOffline.close();
   const saved = await page.locator('#downloadHTML').getAttribute('href');
   const beforeOversize = hits.filter(url => url === runtime).length;
   await drop(page, 'before', 'private-fixture-name.docx', 32 * 1024 * 1024 + 1);
@@ -194,7 +208,7 @@ try {
   assert.equal(await bad.locator('#result').isVisible(), false);
   assert.deepEqual(routeErrors, []);
   assert.deepEqual(pageErrors, []);
-  console.log('PASS three comparisons matched desktop JSON, HTML and byte-identical DOCX, including math and figure fingerprints');
+  console.log('PASS four comparisons matched desktop JSON, HTML and byte-identical DOCX, including inert links, math and figures');
   console.log('PASS offline report, file input/drop, 32 MiB cap, malformed input, cancellation, 320px layout');
   console.log('PASS lazy pinned runtime, tampered payload rejected, fixed GET-only request audit');
 } finally {

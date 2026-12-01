@@ -4,6 +4,7 @@ import io
 import re
 from xml.etree import ElementTree as ET
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
+from .links import MODES as LINK_MODES, records as link_records, target_text
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -20,7 +21,7 @@ KINDS = {"added": "新增", "removed": "删除", "modified": "修改", "moved": 
 BLOCKS = {"paragraph": "段落", "table": "表格", "row": "表格行", "cell": "单元格"}
 SIDES = {"before": "原稿", "after": "修订稿", "comparison": "对比"}
 VIEWS = {"accepted": "接受修订后的内容", "original": "修订前的内容"}
-ASPECTS = {"text": "文字", "style": "样式", "structure": "结构", "math": "公式", "figure": "图片"}
+ASPECTS = {"text": "文字", "style": "样式", "structure": "结构", "math": "公式", "figure": "图片", "link": "超链接"}
 STRUCTURE = {"gridBefore": "行首空列", "gridAfter": "行尾空列", "gridSpan": "横跨列数",
              "vMerge": "纵向合并", "hMerge": "横向合并", "tab": "制表符", "break": "换行或分页", "note": "注释引用"}
 INVALID_XML = re.compile(r"[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
@@ -171,7 +172,8 @@ def change_card(row, number):
         if not block:
             continue
         compact = side == "before" and all(not b or len(b.get("text", "")) < 180 for b in (before, after))
-        p = paragraph(wrapper, keep_next=bool(compact and after))
+        side_links = link_records(block) if row.get("link_changed") else []
+        p = paragraph(wrapper, keep_next=bool(compact and after) or bool(side_links))
         add_run(p, SIDES[side] + "　", "bold")
         text = block.get("text") or ""
         if text:
@@ -182,6 +184,17 @@ def change_card(row, number):
         if "style" in row.get("changes", ()):
             labeled(wrapper, "段落样式", clip(block.get("style")) or "默认", "Detail")
         count = 0
+        if row.get("link_changed"):
+            links = side_links
+            if not links:
+                paragraph(wrapper, "Detail", "此稿无对应链接")
+            for i, record in enumerate(links[:MAX_DETAILS], 1):
+                labeled(wrapper, f"链接 {i} 显示文字", clip(record["label"], 200) or "空", "Detail", keep_next=True)
+                labeled(wrapper, LINK_MODES.get(record["mode"], "目标"), target_text(clip(record["destination"], 600)) or "未提供地址", "Detail")
+                if record["doc_location"]:
+                    labeled(wrapper, "文档内位置", target_text(clip(record["doc_location"], 200)), "Detail")
+            if len(links) > MAX_DETAILS:
+                paragraph(wrapper, "Detail", f"本侧另有 {len(links) - MAX_DETAILS} 个链接，详见 JSON。")
         numbers = {"math": 0, "figure": 0}
         for token in block.get("tokens", []):
             typ = token.get("type")

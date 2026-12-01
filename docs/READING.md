@@ -23,6 +23,8 @@ Run boundaries and XML prefix spelling do not change text tokens. Stored tabs, l
 
 ## What is outside the comparison
 
+Native Word hyperlinks resolve using the relationships belonging to their specific story. Literal simple HYPERLINK fields with an address or bookmark are also recognized. The displayed label and stored destination appear as inert text. Complex fields and nested links have explicit diagnostics. [Link comparison and limitations](LINKS.md).
+
 FolioDelta reads logical Word content. It records explicit style IDs without resolving font metrics, theme, cascading styles, page layout or the generated list-number text. Diagnostics identify encountered direct run formatting, numbering, comments, unsupported drawings, text boxes, embedded objects, alternate-content chunks and unknown elements. For markup-compatibility alternatives it reads the fallback and emits `alternate-content`. A raster image of an equation can be compared as a picture. Native OMML formula structure is available only for Word equations. The reader does not reconstruct visual layout, revision authorship, edit dates or all specialized Word revision types.
 
 ## Resource bounds

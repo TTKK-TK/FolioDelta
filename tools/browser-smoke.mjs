@@ -232,10 +232,17 @@ try {
   await staticReport.setViewportSize({ width: 320, height: 800 });
   await checkWidth(staticReport, 'Standalone figure report at 320px');
   await screenshot(staticReport, 'figure-report-mobile');
-  assert.equal(posts.length, 5);
+  await page.locator('#before').setInputFiles(join(root, 'examples/links/links-before.docx'));
+  await page.locator('#after').setInputFiles(join(root, 'examples/links/links-after.docx'));
+  const linkReport = await submitDocuments(page, 'accepted', 'accepted');
+  await linkReport.locator('#filter-aspect').selectOption('link');
+  assert.equal(await linkReport.locator('article:visible').count(), 4);
+  assert.equal(await linkReport.locator('.link-record a, [href*="example.invalid"], [src*="example.invalid"]').count(), 0);
+  await checkWidth(linkReport, 'Link report in the mobile workbench');
+  assert.equal(posts.length, 6);
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
-  console.log('PASS figures and alt-only changes in the workbench and offline static report; five loopback submissions and no external requests, CSP errors or page errors');
+  console.log('PASS figures, alt text and inert link targets; six loopback submissions and no external requests, CSP errors or page errors');
 } catch (error) {
   if (errors.length) console.error('Browser errors:', errors);
   if (external.length) console.error('Unexpected requests:', external);

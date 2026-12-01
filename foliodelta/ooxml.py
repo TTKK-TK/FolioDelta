@@ -10,6 +10,7 @@ import zlib
 from collections import Counter
 from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree as ET
+from .links import FIELD, simple_field
 
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -511,6 +512,8 @@ class _Story:
     def __init__(self, reader, key, part, target):
         self.r, self.key, self.part, self.target = reader, key, part, target
         self.fields = []
+        self.field_prefixes = []
+        self.inside_link = False
 
     def warn(self, code, loc, message):
         self.r.warn(code, self.key, loc, message)
@@ -810,28 +813,47 @@ class _Story:
             action = elem.get(W + "fldCharType")
             if action == "begin":
                 self.fields.append(False)
+                self.field_prefixes.append("")
                 self.warn("cached-field", loc, "Only stored field results are compared; field instructions are not executed.")
             elif action == "separate" and self.fields:
+                if FIELD.match(self.field_prefixes[-1]):
+                    self.warn("complex-hyperlink-field", loc, "Only the cached label of a complex HYPERLINK field is read.")
                 self.fields[-1] = True
             elif action == "end" and self.fields:
                 self.fields.pop()
+                self.field_prefixes.pop()
             else:
                 self.warn("unmatched-field-delimiter", loc, "Unexpected field delimiter.")
             return
         if tag in {W + "r", W + "fldSimple", M + "oMathPara", W + "hyperlink"}:
+            marker = None
             if tag == W + "fldSimple":
-                self.warn("cached-field", loc, "Only stored field results are compared; field instructions are not executed.")
-            is_link = tag == W + "hyperlink" and all(self.fields)
-            if is_link:
-                rid = elem.get(R + "id")
-                rel = self.r.pkg.relationships(self.part).get(rid, {})
-                if rid and not _is_type(rel, "hyperlink"):
-                    self.warn("invalid-hyperlink", loc, "Hyperlink relationship is missing or mistyped.")
-                chunks.append({"type": "link-start", "target": rel.get("Target", ""), "anchor": elem.get(W + "anchor", "")})
+                instruction = elem.get(W + "instr", "")
+                if FIELD.match(instruction):
+                    marker = simple_field(instruction)
+                    if marker is None:
+                        self.warn("unsupported-hyperlink-field", loc, "This HYPERLINK field form is not resolved; only its cached label is read.")
+                else:
+                    self.warn("cached-field", loc, "Only stored field results are compared; field instructions are not executed.")
+            elif tag == W + "hyperlink" and all(self.fields):
+                marker = self.hyperlink(elem, loc)
+            if marker and self.inside_link:
+                self.warn("nested-hyperlink", loc, "Nested link destinations are not interpreted; text belongs to the outer link.")
+                marker = None
+            if not all(self.fields):
+                marker = None
+            if marker:
+                self.inside_link = True
+                chunks.append(marker)
             for child in self.children(elem, loc):
                 self.inline(child, loc, chunks)
-            if is_link:
+            if marker:
                 chunks.append({"type": "link-end"})
+                self.inside_link = False
+            return
+        if tag in {W + "instrText", W + "delInstrText"} and self.fields and not self.fields[-1]:
+            if tag == W + "instrText" or self.r.view == "original":
+                self.field_prefixes[-1] += (elem.text or "")[:max(0, 100 - len(self.field_prefixes[-1]))]
             return
         if tag in {W + "instrText", W + "delInstrText", M + "oMathParaPr"} or not all(self.fields):
             return
@@ -866,6 +888,22 @@ class _Story:
             chunks.append({"type": "math", "text": _math_text(tree), "fingerprint": hashlib.sha256(encoded).hexdigest()})
         else:
             self.ignored(elem, loc)
+
+    def hyperlink(self, elem, loc):
+        anchor = elem.get(W + "anchor", "")
+        record = {"type": "link-start", "target": "", "anchor": anchor, "mode": "bookmark" if anchor else "document"}
+        if elem.get(W + "docLocation"):
+            record["doc_location"] = elem.get(W + "docLocation")
+        rid = elem.get(R + "id")
+        if rid:
+            rel = self.r.pkg.relationships(self.part).get(rid, {})
+            mode = rel.get("TargetMode", "Internal")
+            if _is_type(rel, "hyperlink") and mode in ("External", "Internal") and rel.get("Target"):
+                record.update(target=rel["Target"], mode="external" if mode == "External" else "package")
+            else:
+                self.warn("invalid-hyperlink", loc, "Hyperlink relationship is missing, mistyped or has no valid target mode or value.")
+                record.update(mode="unresolved", anchor="")
+        return record
 
 
 def read_docx(source, *, revision_view="accepted"):

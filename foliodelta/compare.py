@@ -8,6 +8,7 @@ from hashlib import sha256
 from itertools import chain
 import json
 import unicodedata
+from .links import changed_fields as link_changes, records as link_records
 
 
 KINDS = {"p": "paragraph", "tbl": "table", "tr": "row", "tc": "cell"}
@@ -58,7 +59,7 @@ def _figure_fields(before, after):
 
 class _Node:
     __slots__ = ("kind", "block", "children", "text", "prose", "style", "math", "structure",
-                 "figures", "figure_offsets", "math_offsets", "structure_offsets", "key", "preview")
+                 "figures", "figure_offsets", "math_offsets", "structure_offsets", "links", "key", "preview")
 
     def __init__(self, kind):
         self.kind = kind
@@ -69,12 +70,15 @@ class _Node:
         block = self.block or {}
         self.text = _norm(block.get("text", ""))
         self.style = block.get("style") or ""
+        self.links = link_records(block) if any(t.get("type") == "link-start" for t in block.get("tokens", [])) else []
         math, structure, math_offsets, structure_offsets = [], [], [], []
         figures, figure_offsets, nonfigure_parts = [], [], []
         offset = 0
         text_parts = []
         for token in block.get("tokens", []):
             kind = token.get("type")
+            if kind in ("link-start", "link-end"):
+                continue
             value = token.get("text", token.get("value", ""))
             if kind != "figure":
                 nonfigure_parts.append(value)
@@ -100,8 +104,11 @@ class _Node:
         self.figures, self.figure_offsets = tuple(figures), tuple(figure_offsets)
         self.prose = _norm("".join(nonfigure_parts)) if figures else self.text
         self.structure, self.structure_offsets = tuple(structure), tuple(structure_offsets)
-        digest = sha256(_encode([self.kind, self.text, self.math, self.math_offsets, self.figures, self.figure_offsets,
-                                self.structure, self.structure_offsets]))
+        identity = [self.kind, self.text, self.math, self.math_offsets, self.figures, self.figure_offsets,
+                    self.structure, self.structure_offsets]
+        if self.links:
+            identity.append(self.links)
+        digest = sha256(_encode(identity))
         # Child digests are fixed-width. Locator shifts and style-only changes
         # therefore do not disturb the identities used for ordered anchors.
         for child in self.children:
@@ -389,7 +396,8 @@ def compare_documents(before, after, *, include_equal=False):
         b = new.block if new else None
         if a is None and b is None:
             return
-        changes = []
+        different_links = link_changes(old.links if a else [], new.links if b else [], bool(a and b and old.text == new.text))
+        changes = ["link"] if different_links else []
         if a is None:
             action = "added"
             if new.figures:
@@ -417,13 +425,17 @@ def compare_documents(before, after, *, include_equal=False):
         highlight = {"before": [], "after": [], "truncated": False}
         if "text" in changes or action in ("added", "removed"):
             highlight = _highlights(a["text"] if a else "", b["text"] if b else "", budget)
-        result["rows"].append({
+        entry = {
             "story": story, "kind": (b or a)["kind"], "change": action, "before": a, "after": b,
             "changes": changes, "text_changed": "text" in changes, "style_changed": "style" in changes,
             "math_changed": "math" in changes, "figure_changed": "figure" in changes, "structure_changed": "structure" in changes,
             "figure_fields": _figure_fields(a, b) if "figure" in changes else [],
+            "link_changed": bool(different_links), "link_fields": different_links,
             "highlights": highlight, "move_ambiguous": ambiguous,
-        })
+        }
+        if different_links:
+            entry["link_details"] = {"before": old.links if a else [], "after": new.links if b else []}
+        result["rows"].append(entry)
 
     def unmatched(story, node, addition, ambiguous=False):
         emit(story, None if addition else node, node if addition else None, ambiguous=ambiguous)

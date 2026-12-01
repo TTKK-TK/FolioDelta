@@ -6,10 +6,11 @@ import base64
 import hashlib
 from collections import Counter
 from html import escape
+from .links import MODES as LINK_MODES, records as link_records, target_text
 
 
 _KINDS = {"added": "新增", "removed": "删除", "modified": "修改", "moved": "移动", "equal": "相同"}
-_ASPECTS = {"text": "文字", "style": "样式", "math": "公式结构", "figure": "图片", "structure": "文档结构"}
+_ASPECTS = {"text": "文字", "style": "样式", "math": "公式结构", "figure": "图片", "link": "超链接", "structure": "文档结构"}
 _BLOCKS = {"paragraph": "段落", "p": "段落", "cell": "表格单元格", "table_cell": "表格单元格",
            "table-cell": "表格单元格", "table": "表格", "row": "表格行", "heading": "标题"}
 _VIEWS = {"accepted": "接受修订后的内容", "original": "修订前的内容"}
@@ -130,7 +131,18 @@ def _block(block, side, row, aspects):
                 parts.append(_figure_details(token, i + 1, peer))
         else:
             parts.append('<p class="style-note">此稿无对应图片</p>')
-    structures = [t for t in tokens if t.get("type") not in {"text", "math", "figure"}]
+    if "link" in aspects:
+        links = link_records(block)
+        if not links:
+            parts.append('<p class="style-note">此稿无对应链接</p>')
+        for i, record in enumerate(links, 1):
+            parts.append(f'<div class="link-record"><b>链接 {i}</b><dl><dt>显示文字</dt><dd>{_e(record["label"]) or "空"}</dd>'
+                         f'<dt>类型</dt><dd>{_e(LINK_MODES.get(record["mode"], record["mode"]))}</dd>'
+                         f'<dt>目标</dt><dd><bdi dir="ltr"><code>{_e(target_text(record["destination"])) or "未提供地址"}</code></bdi></dd>')
+            if record["doc_location"]:
+                parts.append(f'<dt>文档内位置</dt><dd><code>{_e(target_text(record["doc_location"]))}</code></dd>')
+            parts.append(f'<dt>段内字符范围</dt><dd>[{record["start"]}, {record["end"]})</dd></dl></div>')
+    structures = [t for t in tokens if t.get("type") not in {"text", "math", "figure", "link-start", "link-end"}]
     if "structure" in aspects or (structures and row.get("change") in {"added", "removed"}):
         labels = []
         for token in structures:
@@ -169,6 +181,8 @@ def _row(row, index):
              _block(row.get("after"), "after", row, aspects), "</div>"]
     if row.get("move_ambiguous"):
         parts.append('<p class="row-note">相同内容出现多次，移动位置的对应关系需人工核对。</p>')
+    if "link" in aspects:
+        parts.append('<p class="row-note">链接目标仅作文字显示。各稿内按出现顺序编号。</p>')
     if row.get("figure_fields") == ["position"]:
         parts.append('<p class="row-note">图片在段落内的位置发生变化。</p>')
     elif row.get("figure_fields") == ["count"]:
@@ -205,6 +219,9 @@ button:hover:enabled,select:hover{border-color:var(--green)}button:disabled{opac
 .figure-record dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.3rem .7rem;margin:.45rem 0 0}
 .figure-record dt,.figure-record small{color:var(--muted)}.figure-record dd{margin:0;overflow-wrap:anywhere;min-width:0}
 .figure-record summary{cursor:pointer}.figure-change{font-size:.72rem;color:var(--brick)}
+.link-record{margin:.5rem 0;padding:.55rem .7rem;background:var(--surface);border:1px solid var(--line)}
+.link-record dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.2rem .75rem;margin:.3rem 0}
+.link-record dt{color:var(--muted)}.link-record dd{margin:0;min-width:0;overflow-wrap:anywhere}.link-record code{white-space:pre-wrap;overflow-wrap:anywhere}
 a{color:inherit}.skip{position:absolute;left:8px;top:-200px;background:white;padding:8px;z-index:10}.skip:focus{top:6px}
 .mast{border-bottom:1px solid var(--line)}.wrap{width:min(1180px,calc(100% - 72px));margin:auto}
 .bar,.row-head,.cell-head,.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px}

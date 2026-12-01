@@ -44,6 +44,8 @@ python foliodelta.pyz compare before.docx after.docx --fail-on-change
 
 **[图片改动示例](https://ttkk-tk.github.io/FolioDelta/figures.html)** 使用两份正文相同的样稿。第一张柱形图换了图像文件，第二张只改替代文字，两处均可用“图片”筛选查看。[样稿及复现方法](docs/FIGURES.md)
 
+**[超链接改动示例](https://ttkk-tk.github.io/FolioDelta/links.html)** 中，两稿都显示「下载观测表」，实际地址由 v1 改为 v2。报告还区分书签目标、链接文字和页眉中的独立地址。所有目标以文字列出。[链接读法与边界](docs/LINKS.md)
+
 ## 开发和测试
 
 ```sh

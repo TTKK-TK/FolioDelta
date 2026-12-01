@@ -5,7 +5,7 @@ The [public workbench](https://ttkk-tk.github.io/FolioDelta/workbench/) compares
 ## Runtime and data flow
 
 1. Opening the page loads the static interface from GitHub Pages. Choosing files still leaves their contents unread by the application. Pressing the comparison button starts a fresh worker.
-2. The worker requests the published `pyodide@0.29.5` archive directly from the public npm registry. The compressed archive is **5,598,317 bytes (5.34 MiB)**. Native Fetch verifies its pinned SHA-512 integrity before any script runs. The worker also fetches FolioDelta’s Python zipapp (about 0.12 MiB) and SHA-256 file from the site. Browsers may reuse cached assets. A first visit requires a network connection.
+2. The worker requests the published `pyodide@0.29.5` archive directly from the public npm registry. The compressed archive is **5,598,317 bytes (5.34 MiB)**. Native Fetch verifies its pinned SHA-512 integrity before any script runs. The worker also fetches FolioDelta’s Python zipapp (about 0.13 MiB) and SHA-256 file from the site. Browsers may reuse cached assets. A first visit requires a network connection.
 3. The npm request uses a fixed URL, sends no cookies or referrer and contains no document details. As with any download, npm receives ordinary network connection information such as the client IP. GitHub Pages serves the workbench and its files. No analytics script runs. The application makes no file upload or comparison API request.
 4. After verifying the runtime and the zipapp, the worker initializes Python. The page then transfers the two file buffers and their display names to that worker. Pyodide reads from its in-memory filesystem. Runtime reads of its WebAssembly binary and Python standard library are served from the verified archive in memory.
 5. The worker imports the reader, comparison engine and both document renderers from the same published zipapp as the desktop version. It returns the generated DOCX, HTML and JSON, then exits. The page revokes old download URLs on replacement or exit. Cancel stops the active worker, and a failed comparison leaves the previous successful result available.
@@ -33,5 +33,6 @@ The smoke test serves the checkout on an available loopback port. It downloads t
 | Riverbank example, both accepted | 8 | 0 | 4 | 1 | 29 |
 | Riverbank example, revision shown before tracked edits | 8 | 0 | 3 | 1 | 30 |
 | Two charts, both accepted | 0 | 0 | 2 | 0 | 0 |
+| Tide-station links, both accepted | 0 | 0 | 4 | 0 | 4 |
 
 The checks use synthetic files only. They also exercise dragging and choosing files, opening a downloaded report offline, picture filtering, cancellation, a malformed DOCX, oversize input, a 12,001-paragraph file, a damaged runtime response, and a 320-pixel viewport. A request audit allows the static site resources and the pinned npm archive with GET, and rejects other URLs, request bodies and WebSockets.

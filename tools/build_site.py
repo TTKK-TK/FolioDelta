@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from build_zipapp import build
+from make_figure_examples import example_documents
 from foliodelta.compare import compare_documents
 from foliodelta.ooxml import read_docx
 from foliodelta.report import render_html
@@ -25,16 +26,31 @@ def main():
         before_name="河岸观察活动安排 · 初稿",
         after_name="河岸观察活动安排 · 修订稿",
     ).encode("utf-8")
+    figures = example_documents()
+    figure_report = compare_documents(
+        read_docx(figures["figure-before.docx"]),
+        read_docx(figures["figure-after.docx"]),
+        include_equal=True,
+    )
+    figure_html = render_html(
+        figure_report,
+        title="图片改动对照",
+        before_name="两组观测 · 初稿",
+        after_name="两组观测 · 修订稿",
+    ).encode("utf-8")
     with tempfile.TemporaryDirectory() as temp:
         app = Path(temp) / "foliodelta.pyz"
         build(app)
         assets = {
             ROOT / "report.html": html,
+            ROOT / "figures.html": figure_html,
             ROOT / "downloads" / app.name: app.read_bytes(),
             ROOT / "downloads" / (app.name + ".sha256"): app.with_name(
                 app.name + ".sha256"
             ).read_bytes(),
         }
+        for filename, data in figures.items():
+            assets[ROOT / "examples" / "figures" / filename] = data
         for target, content in assets.items():
             if check:
                 if not target.is_file() or target.read_bytes() != content:

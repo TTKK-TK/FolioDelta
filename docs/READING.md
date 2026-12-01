@@ -19,10 +19,11 @@ Run boundaries and XML prefix spelling do not change text tokens. Stored tabs, l
 - **Revisions.** The accepted view includes insertions and move destinations. The original view includes deletions and move sources. The reader handles ordinary paragraph-mark insertion/deletion, row and cell insertion/deletion, and stored historical property snapshots for supported properties. Tracked paragraph-mark removal joins adjacent paragraphs within their container. A diagnostic flags historical cell-merge geometry that cannot be reconstructed.
 - **Fields.** Simple fields expose their stored result. Complex fields use their begin, separator and end delimiters, including nested fields spanning multiple paragraphs. `cached-field` flags this behavior. Word may show a newer result after recalculation. Opening a document here never performs that recalculation.
 - **Mathematics.** Each native Office Math equation gets a readable string and a SHA-256 fingerprint of its normalized structure. The fingerprint retains operator and argument order, mathematical properties and explicit mathematical run styles, such as double-struck characters. It folds split text runs. Fractions, scripts, radicals, matrices, delimiters, functions and large operators have readable forms. Other operators use their child text for the preview, while the fingerprint still captures the tree.
+- **Pictures.** Ordinary inline and anchored DrawingML pictures resolve through the relationships owned by their story. Supported embedded raster parts contribute the SHA-256 of their original bytes, declared media type, placement size, alternative text and title. A repeated picture is hashed once per media part and recorded for each placement. [Figure comparison details](FIGURES.md).
 
 ## What is outside the comparison
 
-FolioDelta reads logical Word content, not a paginated rendering. It records explicit style IDs without resolving font metrics, theme, cascading styles, page layout or the generated list-number text. The diagnostic list identifies encountered direct run formatting, numbering, comments, drawings, text boxes, embedded objects, alternate-content chunks and unknown elements. For markup-compatibility alternatives it reads the fallback and emits `alternate-content`. Images of equations and OLE equations have no native math fingerprint. The reader does not reconstruct visual layout, revision authorship, edit dates or all specialized Word revision types.
+FolioDelta reads logical Word content. It records explicit style IDs without resolving font metrics, theme, cascading styles, page layout or the generated list-number text. Diagnostics identify encountered direct run formatting, numbering, comments, unsupported drawings, text boxes, embedded objects, alternate-content chunks and unknown elements. For markup-compatibility alternatives it reads the fallback and emits `alternate-content`. A raster image of an equation can be compared as a picture. Native OMML formula structure is available only for Word equations. The reader does not reconstruct visual layout, revision authorship, edit dates or all specialized Word revision types.
 
 ## Resource bounds
 
@@ -31,6 +32,7 @@ FolioDelta reads logical Word content, not a paginated rendering. It records exp
 | Supplied package | 64 MiB |
 | ZIP entries / central directory | 8,192 / 4 MiB |
 | Single referenced XML part / total referenced XML | 8 MiB / 32 MiB |
+| Single supported raster / total expanded raster bytes / unique raster parts | 16 MiB / 32 MiB / 512 |
 | XML nesting / parsed elements | 128 / 400,000 |
 | Referenced stories / emitted blocks | 2,048 / 100,000 |
 | Expanded semantic text, style and token characters | 16 Mi characters |

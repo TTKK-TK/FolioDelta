@@ -78,7 +78,7 @@ async function screenshot(page, name) {
   await page.screenshot({ path: join(shots, name + '.png') });
 }
 
-async function runComparison(page, before, after) {
+async function submitDocuments(page, before, after) {
   await page.locator('#beforeView').selectOption(before);
   await page.locator('#afterView').selectOption(after);
   const previous = await page.locator('#report').getAttribute('src');
@@ -96,11 +96,37 @@ async function runComparison(page, before, after) {
   const view = v => v === 'accepted' ? '接受修订后的内容' : '修订前的内容';
   assert.equal(await frame.locator('.document.before small').innerText(), view(before));
   assert.equal(await frame.locator('.document.after small').innerText(), view(after));
+  return frame;
+}
+
+async function runComparison(page, before, after) {
+  const frame = await submitDocuments(page, before, after);
   const content = await frame.locator('article').allTextContents();
   const meeting = content.find(value => value.includes('08:30'));
   assert.ok(meeting, 'The fictional sample meeting time must be in the report.');
   assert.equal(content.some(value => value.includes('09:00')), after === 'accepted');
   return frame;
+}
+
+async function checkFigures(scope) {
+  await scope.locator('#filter-aspect').selectOption('figure');
+  const visible = scope.locator('article:not([hidden])');
+  assert.equal(await visible.count(), 2);
+  for (const [index, differentFile] of [[0, true], [1, false]]) {
+    const row = visible.nth(index);
+    const hashes = await row.locator('.figure-record .fingerprint').allTextContents();
+    assert.equal(hashes.length, 2);
+    assert.ok(hashes.every(hash => /^[a-f0-9]{64}$/u.test(hash)));
+    assert.equal(hashes[0] !== hashes[1], differentFile);
+    assert.equal(await row.locator('dt').filter({ hasText: '替代文字 已改' }).count(), 2);
+  }
+  assert.equal(await scope.locator('img').count(), 0);
+  await scope.locator('#filter-aspect').selectOption('text');
+  assert.equal(await visible.count(), 0);
+  await scope.locator('#filter-aspect').selectOption('figure');
+  await scope.locator('#search').fill('复核组');
+  assert.equal(await visible.count(), 1);
+  await scope.locator('#clear').click();
 }
 
 async function filters(scope) {
@@ -187,10 +213,24 @@ try {
   await standalone.setViewportSize({ width: 320, height: 800 });
   await checkWidth(standalone, 'Offline report at 320px');
   await screenshot(standalone, 'offline-report');
-  assert.equal(posts.length, 4);
+  await page.locator('#before').setInputFiles(join(root, 'examples/figures/figure-before.docx'));
+  await page.locator('#after').setInputFiles(join(root, 'examples/figures/figure-after.docx'));
+  const figures = await submitDocuments(page, 'accepted', 'accepted');
+  await checkFigures(figures);
+  await checkWidth(figures, 'Figure report in the mobile workbench');
+  const figureURL = pathToFileURL(join(root, 'figures.html')).href;
+  const staticContext = await contextFor(url.origin, figureURL);
+  await staticContext.setOffline(true);
+  const staticReport = await staticContext.newPage();
+  await staticReport.goto(figureURL);
+  await checkFigures(staticReport);
+  await staticReport.setViewportSize({ width: 320, height: 800 });
+  await checkWidth(staticReport, 'Standalone figure report at 320px');
+  await screenshot(staticReport, 'figure-report-mobile');
+  assert.equal(posts.length, 5);
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
-  console.log('PASS downloaded HTML works offline; four loopback submissions and no external requests, CSP errors or page errors');
+  console.log('PASS figures and alt-only changes in the workbench and offline static report; five loopback submissions and no external requests, CSP errors or page errors');
 } catch (error) {
   if (errors.length) console.error('Browser errors:', errors);
   if (external.length) console.error('Unexpected requests:', external);

@@ -39,3 +39,5 @@ Path("report.html").write_text(html, encoding="utf-8")
 `report` 是 `foliodelta-comparison` 版本 1 的结果。字符高亮按原字符串的 Unicode 码点区间 `[start, end)` 计算，再分别转义文字。公式文本、结构标识、文件名、诊断消息和定位信息均按普通文本转义。
 
 若在自己的网页中嵌入报告，`report_csp()` 返回报告使用的完整内容安全策略。`REPORT_SCRIPT_SHA` 和 `REPORT_STYLE_SHA` 是固定脚本和样式的哈希源标记（形如 `sha256-…`，不含外层单引号）。父页面可以按需把对应标记加入自己的 `script-src` 和 `style-src`。
+
+“改动内容”中的“图片”会保留换图、替代文字、标题、显示尺寸或放置方式发生变化的条目。两列列出各自的图片元数据，展开“完整 SHA-256”可逐字核对文件摘要。报告不包含图片原始字节。[查看图片样例](https://ttkk-tk.github.io/FolioDelta/figures.html)

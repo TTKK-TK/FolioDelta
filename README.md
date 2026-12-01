@@ -1,6 +1,6 @@
 # FolioDelta · Word 文档对照
 
-在自己的电脑上比较两份 DOCX，找出文字、表格、段落位置、页眉页脚和原生公式的变化。结果是一份独立的 HTML，可以搜索、筛选和打印。
+在自己的电脑上比较两份 DOCX，找出文字、表格、段落位置、页眉页脚、原生公式和内嵌图片的变化。结果是一份独立的 HTML，可以搜索、筛选和打印。
 
 **[查看真实样稿的对照报告](https://ttkk-tk.github.io/FolioDelta/report.html)**　·　[下载单文件工具](https://ttkk-tk.github.io/FolioDelta/downloads/foliodelta.pyz)　·　[检查文件摘要](https://ttkk-tk.github.io/FolioDelta/downloads/foliodelta.pyz.sha256)
 
@@ -33,9 +33,11 @@ python foliodelta.pyz compare before.docx after.docx --fail-on-change
 | 正文与表格 | 按故事区、表、行、格及段落对齐；位置用于定位。 |
 | 文字与公式 | 比较文字，并用原生数学结构指纹识别同字不同式。 |
 | 已有修订 | 可独立选择读每份文件的修订前或接受后视图。 |
-| 排版与图像 | 本工具比较文档结构；视觉布局仍由 Word 渲染，未支持的结构出现在诊断信息中。 |
+| 内嵌图片 | 用文件摘要识别换图，并比较替代文字、标题、行内或浮动放置方式和显示尺寸。报告只保留元数据。 |
 
 [Word 读取边界](docs/READING.md) · [差异对齐方法](docs/COMPARISON.md) · [报告使用说明](docs/REPORT.md)
+
+**[图片改动示例](https://ttkk-tk.github.io/FolioDelta/figures.html)** 使用两份正文相同的样稿。第一张柱形图换了图像文件，第二张只改替代文字，两处均可用“图片”筛选查看。[样稿及复现方法](docs/FIGURES.md)
 
 ## 开发和测试
 

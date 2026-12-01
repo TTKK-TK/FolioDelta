@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="./site.css" />
     <meta
       name="description"
-      content="比较两份 DOCX 的文字、表格、原生公式和修订，制作一份可以离线查阅的报告。"
+      content="比较两份 DOCX 的文字、表格、原生公式、内嵌图片和修订，制作一份可以离线查阅的报告。"
     />
   </head>
   <body>
@@ -23,7 +23,7 @@
         <div class="lead">
           <span class="type">DOCX 版本对照</span>
           <h1>两份 Word，<br />改动在哪？</h1>
-          <p>逐项比较段落、表格、页眉页脚和原生公式。生成的对照报告可以单独保存、搜索和打印。</p>
+          <p>逐项比较段落、表格、原生公式和内嵌图片。生成的对照报告可以单独保存、搜索和打印。</p>
           <div class="buttons">
             <a class="primary" href="./report.html">打开示例报告 ↗</a
             ><a class="secondary" href="#local">比较自己的文档 ↓</a>
@@ -63,6 +63,15 @@
           <a href="./examples/before.docx" download>下载初稿 DOCX ↓</a
           ><a href="./examples/after.docx" download>下载修订稿 DOCX ↓</a
           ><a href="./report.html">查看完整逐项对照 ↗</a>
+        </div>
+      </section>
+      <section id="figures">
+        <div class="section-title"><h2>正文没改，图片换了吗？</h2></div>
+        <p>两份样稿的正文完全相同。第一张图把乙组计数从 25 改为 33，第二张图只补充了替代文字。报告逐项列出文件摘要、标题和显示尺寸。</p>
+        <div class="sources">
+          <a href="./figures.html">查看两处图片改动 ↗</a>
+          <a href="./examples/figures/figure-before.docx" download>图片初稿 DOCX ↓</a>
+          <a href="./examples/figures/figure-after.docx" download>图片修订稿 DOCX ↓</a>
         </div>
       </section>
       <section id="local">

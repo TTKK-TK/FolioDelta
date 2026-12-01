@@ -25,4 +25,5 @@ node tools/browser-smoke.mjs
 - Downloads the actual HTML, opens it through a local file URL in a fresh offline context, and repeats the filter and navigation checks.
 - Submits a plain text file, checks the expected 422 response, then uses the prior report and download link again.
 - Checks horizontal fit at 320 and 390 CSS pixels for the workbench and embedded report, and at 320 pixels for the standalone report. These are browser viewport tests.
-- Audits page requests, blocks unexpected network destinations and WebSocket connections, and checks that all four file submissions went only to the local comparison route.
+- Checks the picture filter in an actual workbench comparison and in the public sample report opened offline. The first chart's two SHA-256 values differ; the second chart retains its file hash while its alternative text changes. The report contains no image elements.
+- Audits page requests, blocks unexpected network destinations and WebSocket connections, and checks that all five file submissions went only to the local comparison route.

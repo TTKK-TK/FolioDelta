@@ -16,23 +16,49 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
 R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 P = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+CT = "{http://schemas.openxmlformats.org/package/2006/content-types}"
+A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+WP = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
+PIC = "{http://schemas.openxmlformats.org/drawingml/2006/picture}"
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 STRICT = {
     "{http://purl.oclc.org/ooxml/wordprocessingml/main}": W,
     "{http://purl.oclc.org/ooxml/officeDocument/math}": M,
     "{http://purl.oclc.org/ooxml/officeDocument/relationships}": R,
     "{http://purl.oclc.org/ooxml/package/relationships}": P,
+    "{http://purl.oclc.org/ooxml/package/content-types}": CT,
+    "{http://purl.oclc.org/ooxml/drawingml/main}": A,
+    "{http://purl.oclc.org/ooxml/drawingml/wordprocessingDrawing}": WP,
+    "{http://purl.oclc.org/ooxml/drawingml/picture}": PIC,
 }
 REL_BASES = (R[1:-1] + "/", "http://purl.oclc.org/ooxml/officeDocument/relationships/")
 MIB = 1024 * 1024
 MAX_PACKAGE = 64 * MIB
 MAX_XML = 8 * MIB
 MAX_TOTAL_XML = 32 * MIB
+MAX_IMAGE_PART = 16 * MIB
+MAX_TOTAL_IMAGES = 32 * MIB
+MAX_UNIQUE_IMAGES = 512
 MAX_NODES = 400_000
 MAX_BLOCKS = 100_000
 MAX_STORIES = 2_048
 INCOMING = {W + "ins", W + "moveTo"}
 OUTGOING = {W + "del", W + "moveFrom"}
+RASTER_TYPES = {"image/png", "image/jpeg", "image/gif", "image/bmp", "image/tiff", "image/webp"}
+
+
+def _raster_signature(kind, prefix):
+    if kind == "image/png":
+        return prefix.startswith(b"\x89PNG\r\n\x1a\n")
+    if kind == "image/jpeg":
+        return prefix.startswith(b"\xff\xd8\xff")
+    if kind == "image/gif":
+        return prefix.startswith((b"GIF87a", b"GIF89a"))
+    if kind == "image/bmp":
+        return prefix.startswith(b"BM")
+    if kind == "image/tiff":
+        return prefix.startswith((b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+"))
+    return kind == "image/webp" and prefix[:4] == b"RIFF" and prefix[8:12] == b"WEBP"
 
 
 class DocxError(ValueError):
@@ -82,6 +108,9 @@ class _Package:
         self.rels = {}
         self.nodes = 0
         self.bytes = 0
+        self.image_cache = {}
+        self.image_bytes = 0
+        self.content_types = None
 
     def xml(self, name):
         if name in self.cache:
@@ -146,6 +175,68 @@ class _Package:
 
     def related(self, owner, kind):
         return [rel for rel in self.relationships(owner).values() if _is_type(rel, kind)]
+
+    def media_type(self, part):
+        if self.content_types is None:
+            defaults, overrides = {}, {}
+            self.content_types = defaults, overrides
+            if "[Content_Types].xml" in self.names:
+                root = self.xml("[Content_Types].xml")
+                if root.tag != CT + "Types":
+                    raise DocxError("Invalid content-types manifest.")
+                for item in root:
+                    if item.tag == CT + "Default":
+                        table, key = defaults, item.get("Extension", "").lower()
+                    elif item.tag == CT + "Override":
+                        table, key = (
+                            overrides,
+                            unquote(item.get("PartName", "").lstrip("/")),
+                        )
+                    else:
+                        continue
+                    value = item.get("ContentType", "").strip().lower()
+                    if key in table and table[key] != value:
+                        raise DocxError("Conflicting package content types.")
+                    table[key] = value
+        defaults, overrides = self.content_types
+        value = overrides.get(
+            unquote(part), defaults.get(posixpath.splitext(part)[1][1:].lower(), "")
+        )
+        aliases = {
+            "image/x-png": "image/png",
+            "image/jpg": "image/jpeg",
+            "image/x-ms-bmp": "image/bmp",
+            "image/x-tiff": "image/tiff",
+        }
+        return aliases.get(value, value)
+
+    def image_digest(self, part, kind):
+        if part in self.image_cache:
+            return self.image_cache[part]
+        info = self.archive.getinfo(part)
+        if (
+            len(self.image_cache) >= MAX_UNIQUE_IMAGES
+            or info.file_size > MAX_IMAGE_PART
+            or self.image_bytes + info.file_size > MAX_TOTAL_IMAGES
+        ):
+            raise DocxError("Referenced image size or unique-part limit exceeded.")
+        if info.flag_bits & 1:
+            raise DocxError("Encrypted image parts are unsupported.")
+        digest, prefix, count = hashlib.sha256(), b"", 0
+        with self.archive.open(info) as stream:
+            while chunk := stream.read(64 * 1024):
+                count += len(chunk)
+                if count > info.file_size:
+                    raise DocxError("Unexpected expanded image size.")
+                if not prefix:
+                    prefix = chunk[:16]
+                digest.update(chunk)
+        if count != info.file_size:
+            raise DocxError("Unexpected expanded image size.")
+        self.image_bytes += count
+        value = digest.hexdigest() if _raster_signature(kind, prefix) else None
+        self.image_cache[part] = value
+        return value
 
 
 def _is_type(rel, kind):
@@ -552,6 +643,167 @@ class _Story:
         else:
             self.warn("unhandled-element", loc, "Skipped element " + local + ".")
 
+    def figures(self, drawing, loc):
+        found = False
+        for place in self.children(drawing, loc):
+            if place.tag not in {WP + "inline", WP + "anchor"}:
+                self.warn(
+                    "unsupported-drawing",
+                    loc,
+                    "Drawing uses an unsupported placement or child.",
+                )
+                continue
+            found = True
+            data = place.find(A + "graphic/" + A + "graphicData")
+            picture = data.find(PIC + "pic") if data is not None else None
+            if picture is None or data.get("uri", PIC[1:-1]) not in {
+                PIC[1:-1],
+                "http://purl.oclc.org/ooxml/drawingml/picture",
+            }:
+                self.warn(
+                    "unsupported-drawing-graphic",
+                    loc,
+                    "This graphic is not a plain DrawingML picture.",
+                )
+                continue
+            fill = picture.find(PIC + "blipFill")
+            blip = fill.find(A + "blip") if fill is not None else None
+            embed = blip.get(R + "embed") if blip is not None else None
+            link = blip.get(R + "link") if blip is not None else None
+            if link:
+                message = (
+                    "Only the embedded copy is compared."
+                    if embed
+                    else "No embedded copy is available."
+                )
+                self.warn(
+                    "linked-figure",
+                    loc,
+                    "Linked picture content is not opened. " + message,
+                )
+            if not embed:
+                if not link:
+                    self.warn(
+                        "missing-figure-source",
+                        loc,
+                        "Picture has no embedded image relationship.",
+                    )
+                continue
+            rel = self.r.pkg.relationships(self.part).get(embed)
+            if rel is None or not _is_type(rel, "image"):
+                self.warn(
+                    "invalid-figure-relationship",
+                    loc,
+                    "Embedded image relationship is missing or mistyped.",
+                )
+                continue
+            if rel.get("TargetMode", "Internal") != "Internal":
+                self.warn(
+                    "external-figure", loc, "An external image target was not opened."
+                )
+                continue
+            part = self.r.pkg.internal(self.part, rel)
+            if part is None:
+                self.warn(
+                    "unavailable-figure-part",
+                    loc,
+                    "The internal image target is missing or invalid.",
+                )
+                continue
+            kind = self.r.pkg.media_type(part)
+            if kind not in RASTER_TYPES:
+                self.warn(
+                    "unsupported-figure-content-type"
+                    if kind
+                    else "missing-figure-content-type",
+                    loc,
+                    "No supported raster content type is declared for this picture.",
+                )
+                continue
+            digest = self.r.pkg.image_digest(part, kind)
+            if digest is None:
+                self.warn(
+                    "figure-signature-mismatch",
+                    loc,
+                    "The stored bytes lack the declared raster signature.",
+                )
+                continue
+            properties = place.find(WP + "docPr")
+            inner = picture.find(PIC + "nvPicPr/" + PIC + "cNvPr")
+
+            def description(key):
+                fallback = inner.get(key, "") if inner is not None else ""
+                return (
+                    properties.get(key, fallback)
+                    if properties is not None
+                    else fallback
+                )
+
+            extent = place.find(WP + "extent")
+
+            def dimension(key):
+                value = extent.get(key, "") if extent is not None else ""
+                if (
+                    value.isascii()
+                    and value.isdigit()
+                    and len(value) <= 16
+                    and int(value) <= 27_273_042_316_900
+                ):
+                    return int(value)
+                self.warn(
+                    "unknown-figure-extent",
+                    loc,
+                    "A placement dimension is missing or invalid.",
+                )
+                return None
+
+            if place.tag == WP + "anchor":
+                self.warn(
+                    "figure-anchor-layout",
+                    loc,
+                    "Floating position, wrapping and z-order are not compared.",
+                )
+            crop = fill.find(A + "srcRect")
+            transform = picture.find(PIC + "spPr/" + A + "xfrm")
+            geometry = picture.find(PIC + "spPr/" + A + "prstGeom")
+            has_effects = any(child.tag != A + "extLst" for child in blip)
+            has_alternate = any(_name(node.tag) == "svgBlip" for node in blip.iter())
+            if (
+                has_effects
+                or has_alternate
+                or (crop is not None and any(v != "0" for v in crop.attrib.values()))
+                or (
+                    transform is not None
+                    and any(
+                        transform.get(k, "0") not in {"0", "false"}
+                        for k in ("rot", "flipH", "flipV")
+                    )
+                )
+                or (geometry is not None and geometry.get("prst", "rect") != "rect")
+            ):
+                self.warn(
+                    "figure-rendering-not-compared",
+                    loc,
+                    "The embedded raster is compared; effects, crop, transforms and alternate artwork are not rendered.",
+                )
+            yield {
+                "type": "figure",
+                "text": "[图片]",
+                "sha256": digest,
+                "content_type": kind,
+                "alt": description("descr"),
+                "title": description("title"),
+                "placement": _name(place.tag),
+                "width_emu": dimension("cx"),
+                "height_emu": dimension("cy"),
+            }
+        if not found:
+            self.warn(
+                "unsupported-drawing",
+                loc,
+                "No supported inline or anchored picture placement was found.",
+            )
+
     def inline(self, elem, loc, chunks):
         tag = elem.tag
         if tag == W + "fldChar":
@@ -606,6 +858,8 @@ class _Story:
         elif tag == W + "sym":
             font, char = elem.get(W + "font", ""), elem.get(W + "char", "")
             chunks.append({"type": "symbol", "font": font, "char": char, "text": f"[{font}:{char}]"})
+        elif tag == W + "drawing":
+            chunks.extend(self.figures(elem, loc))
         elif tag == M + "oMath":
             tree = _math_tree(elem, self.r.view, self.r.visit)
             encoded = json.dumps(tree, ensure_ascii=False, separators=(",", ":")).encode("utf-8")

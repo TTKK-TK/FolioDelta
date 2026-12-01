@@ -34,9 +34,31 @@ def _sample(text, limit=160):
     return text[:n] + " " + text[mid:mid+n] + " " + text[-n:]
 
 
+def _figure_fields(before, after):
+    left = [t for t in (before or {}).get("tokens", []) if t.get("type") == "figure"]
+    right = [t for t in (after or {}).get("tokens", []) if t.get("type") == "figure"]
+    if len(left) != len(right):
+        return ["count"]
+    keys = (
+        "sha256",
+        "content_type",
+        "alt",
+        "title",
+        "placement",
+        "width_emu",
+        "height_emu",
+    )
+    changed = [
+        key
+        for key in keys
+        if any(a.get(key) != b.get(key) for a, b in zip(left, right))
+    ]
+    return changed or ["position"]
+
+
 class _Node:
-    __slots__ = ("kind", "block", "children", "text", "style", "math", "structure",
-                 "math_offsets", "structure_offsets", "key", "preview")
+    __slots__ = ("kind", "block", "children", "text", "prose", "style", "math", "structure",
+                 "figures", "figure_offsets", "math_offsets", "structure_offsets", "key", "preview")
 
     def __init__(self, kind):
         self.kind = kind
@@ -48,11 +70,14 @@ class _Node:
         self.text = _norm(block.get("text", ""))
         self.style = block.get("style") or ""
         math, structure, math_offsets, structure_offsets = [], [], [], []
+        figures, figure_offsets, nonfigure_parts = [], [], []
         offset = 0
         text_parts = []
         for token in block.get("tokens", []):
             kind = token.get("type")
             value = token.get("text", token.get("value", ""))
+            if kind != "figure":
+                nonfigure_parts.append(value)
             if kind == "text":
                 text_parts.append(value)
                 continue
@@ -64,13 +89,18 @@ class _Node:
             if kind == "math":
                 math.append(token.get("fingerprint", value))
                 math_offsets.append(offset)
+            elif kind == "figure":
+                figures.append(_encode({k: v for k, v in token.items() if k not in ("type", "text")}).decode())
+                figure_offsets.append(offset)
             elif kind != "text":
                 structure.append(_encode({k: v for k, v in token.items() if k not in ("text", "value")}).decode())
                 structure_offsets.append(offset)
             offset += len(value)
         self.math, self.math_offsets = tuple(math), tuple(math_offsets)
+        self.figures, self.figure_offsets = tuple(figures), tuple(figure_offsets)
+        self.prose = _norm("".join(nonfigure_parts)) if figures else self.text
         self.structure, self.structure_offsets = tuple(structure), tuple(structure_offsets)
-        digest = sha256(_encode([self.kind, self.text, self.math, self.math_offsets,
+        digest = sha256(_encode([self.kind, self.text, self.math, self.math_offsets, self.figures, self.figure_offsets,
                                 self.structure, self.structure_offsets]))
         # Child digests are fixed-width. Locator shifts and style-only changes
         # therefore do not disturb the identities used for ordered anchors.
@@ -362,16 +392,22 @@ def compare_documents(before, after, *, include_equal=False):
         changes = []
         if a is None:
             action = "added"
+            if new.figures:
+                changes.append("figure")
         elif b is None:
             action = "removed"
+            if old.figures:
+                changes.append("figure")
         else:
             same_text = old.text == new.text
-            if not same_text:
+            if old.prose != new.prose:
                 changes.append("text")
             if old.style != new.style:
                 changes.append("style")
             if old.math != new.math or (same_text and old.math_offsets != new.math_offsets):
                 changes.append("math")
+            if old.figures != new.figures or (old.prose == new.prose and old.figure_offsets != new.figure_offsets):
+                changes.append("figure")
             if old.structure != new.structure or (same_text and old.structure_offsets != new.structure_offsets):
                 changes.append("structure")
             action = action or ("modified" if changes else "equal")
@@ -384,7 +420,8 @@ def compare_documents(before, after, *, include_equal=False):
         result["rows"].append({
             "story": story, "kind": (b or a)["kind"], "change": action, "before": a, "after": b,
             "changes": changes, "text_changed": "text" in changes, "style_changed": "style" in changes,
-            "math_changed": "math" in changes, "structure_changed": "structure" in changes,
+            "math_changed": "math" in changes, "figure_changed": "figure" in changes, "structure_changed": "structure" in changes,
+            "figure_fields": _figure_fields(a, b) if "figure" in changes else [],
             "highlights": highlight, "move_ambiguous": ambiguous,
         })
 

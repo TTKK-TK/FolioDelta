@@ -9,7 +9,7 @@ from html import escape
 
 
 _KINDS = {"added": "新增", "removed": "删除", "modified": "修改", "moved": "移动", "equal": "相同"}
-_ASPECTS = {"text": "文字", "style": "样式", "math": "公式结构", "structure": "文档结构"}
+_ASPECTS = {"text": "文字", "style": "样式", "math": "公式结构", "figure": "图片", "structure": "文档结构"}
 _BLOCKS = {"paragraph": "段落", "p": "段落", "cell": "表格单元格", "table_cell": "表格单元格",
            "table-cell": "表格单元格", "table": "表格", "row": "表格行", "heading": "标题"}
 _VIEWS = {"accepted": "接受修订后的内容", "original": "修订前的内容"}
@@ -49,6 +49,44 @@ def _highlight(text, ranges, tag):
     return "".join(fragments)
 
 
+def _figure_details(token, number, peer):
+    def field(label, value, keys):
+        changed = peer is not None and any(
+            token.get(key) != peer.get(key) for key in keys
+        )
+        marker = ' <span class="figure-change">已改</span>' if changed else ""
+        return f"<dt>{label}{marker}</dt><dd>{value}</dd>"
+
+    width, height = token.get("width_emu"), token.get("height_emu")
+    if type(width) is int and type(height) is int:
+        extent = f"{width / 360_000:.2f} × {height / 360_000:.2f} cm <small>（{width} × {height} EMU）</small>"
+    else:
+        extent = "尺寸未记录"
+    fingerprint = _s(token.get("sha256"))
+    identity = (
+        "<details><summary><code>"
+        + _e(fingerprint[:12])
+        + '</code> · 完整 SHA-256</summary><code class="fingerprint">'
+        + _e(fingerprint)
+        + "</code></details>"
+    )
+    placement = {"inline": "嵌入行内", "anchor": "浮动锚定"}.get(
+        token.get("placement"), "未记录"
+    )
+    return "".join(
+        [
+            f'<div class="figure-record"><b>图片 {number}</b><dl>',
+            field("文件摘要", identity, ("sha256",)),
+            field("文件类型", _e(token.get("content_type")), ("content_type",)),
+            field("替代文字", _e(token.get("alt")) or "未填写", ("alt",)),
+            field("标题", _e(token.get("title")) or "未填写", ("title",)),
+            field("显示尺寸", extent, ("width_emu", "height_emu")),
+            field("放置方式", placement, ("placement",)),
+            "</dl></div>",
+        ]
+    )
+
+
 def _block(block, side, row, aspects):
     role = _SERIES[side]
     if block is None:
@@ -56,7 +94,7 @@ def _block(block, side, row, aspects):
     tokens = [t for t in block.get("tokens", []) if isinstance(t, dict)]
     text = _s(block.get("text"))
     if not text and tokens:
-        text = "".join(_s(t.get("text") if t.get("type") == "math" else t.get("value")) for t in tokens)
+        text = "".join(_s(t.get("text", t.get("value"))) for t in tokens)
     tag = "del" if side == "before" else "ins"
     highlights = row.get("highlights") or {}
     empty = {"table": "表格结构", "row": "表格行结构", "cell": "表格单元格结构"}.get(block.get("kind"), "空段落")
@@ -82,7 +120,17 @@ def _block(block, side, row, aspects):
             parts.append("</div>")
         else:
             parts.append('<p class="style-note">此稿无对应公式</p>')
-    structures = [t for t in tokens if t.get("type") not in {"text", "math"}]
+    figures = [t for t in tokens if t.get("type") == "figure"]
+    if "figure" in aspects:
+        other = row.get("after" if side == "before" else "before") or {}
+        peers = [t for t in other.get("tokens", []) if t.get("type") == "figure"]
+        if figures:
+            for i, token in enumerate(figures):
+                peer = peers[i] if len(peers) == len(figures) else None
+                parts.append(_figure_details(token, i + 1, peer))
+        else:
+            parts.append('<p class="style-note">此稿无对应图片</p>')
+    structures = [t for t in tokens if t.get("type") not in {"text", "math", "figure"}]
     if "structure" in aspects or (structures and row.get("change") in {"added", "removed"}):
         labels = []
         for token in structures:
@@ -98,6 +146,13 @@ def _row(row, index):
     if change not in _KINDS:
         raise ValueError("Unknown comparison row change.")
     aspects = [key for key in _ASPECTS if key in (row.get("changes") or []) or row.get(key + "_changed")]
+    aspect_labels = [_ASPECTS[key] for key in aspects]
+    if "figure" in aspects:
+        fields = row.get("figure_fields", [])
+        if fields == ["alt"]:
+            aspect_labels[aspects.index("figure")] = "只改图片替代文字" if len(aspects) == 1 else "图片替代文字已改"
+        elif "sha256" in fields:
+            aspect_labels[aspects.index("figure")] = "图片文件已换"
     raw_story = _s(row.get("story"))
     label = {"header": "页眉", "footer": "页脚", "footnote": "脚注", "endnote": "尾注"}.get(raw_story.split(":")[0])
     story = "正文" if raw_story in {"body", ""} else ((label + " · " if label else "") + _e(raw_story))
@@ -109,11 +164,15 @@ def _row(row, index):
              f'<header class="row-head"><h3 id="head-{index}"><a class="anchor" href="#row-{index}" '
              f'aria-label="第 {index} 条的链接">#{number}</a> <span class="badge">{_KINDS[change]}</span>',
              f' <span class="story">{story}</span><span class="separator"> / </span>{block_label}</h3>',
-             '<div class="aspects">' + "".join(f'<span>{_ASPECTS[a]}</span>' for a in aspects) + "</div></header>",
+             '<div class="aspects">' + "".join(f'<span>{label}</span>' for label in aspect_labels) + "</div></header>",
              '<div class="columns">', _block(row.get("before"), "before", row, aspects),
              _block(row.get("after"), "after", row, aspects), "</div>"]
     if row.get("move_ambiguous"):
         parts.append('<p class="row-note">相同内容出现多次，移动位置的对应关系需人工核对。</p>')
+    if row.get("figure_fields") == ["position"]:
+        parts.append('<p class="row-note">图片在段落内的位置发生变化。</p>')
+    elif row.get("figure_fields") == ["count"]:
+        parts.append('<p class="row-note">两稿所含的图片数量不同，按各自的出现顺序列出。</p>')
     if (row.get("highlights") or {}).get("truncated"):
         parts.append('<p class="row-note">这条内容较长，逐字高亮已受限。</p>')
     return "".join(parts) + "</article>"
@@ -142,6 +201,10 @@ button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}
 button,input,select{border:1px solid #b4baaa;background:var(--surface);border-radius:4px;padding:.45em .65em}
 button:hover:enabled,select:hover{border-color:var(--green)}button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid #187760;outline-offset:3px}[hidden]{display:none!important}
+.figure-record{margin:.6rem 0;padding:.65rem;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+.figure-record dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.3rem .7rem;margin:.45rem 0 0}
+.figure-record dt,.figure-record small{color:var(--muted)}.figure-record dd{margin:0;overflow-wrap:anywhere;min-width:0}
+.figure-record summary{cursor:pointer}.figure-change{font-size:.72rem;color:var(--brick)}
 a{color:inherit}.skip{position:absolute;left:8px;top:-200px;background:white;padding:8px;z-index:10}.skip:focus{top:6px}
 .mast{border-bottom:1px solid var(--line)}.wrap{width:min(1180px,calc(100% - 72px));margin:auto}
 .bar,.row-head,.cell-head,.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px}

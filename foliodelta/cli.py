@@ -22,7 +22,7 @@ def _args():
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
     compare = commands.add_parser(
-        "compare", help="Compare structure, text and native Word math."
+        "compare", help="Compare structure, text, embedded pictures and native Word math."
     )
     compare.add_argument("before", type=Path)
     compare.add_argument("after", type=Path)
@@ -138,6 +138,8 @@ def _summary(report):
         text = (new.get("text") or old.get("text") or row["kind"]).replace("\n", " ↵ ")
         if len(text) > 90:
             text = text[:87] + "…"
+        if row.get("figure_changed"):
+            text += " [figure: " + ", ".join(row["figure_fields"]) + "]"
         lines.append(
             f"{row['change']:8} {row['story']}  {old.get('locator', '—')} → {new.get('locator', '—')}  {text}"
         )

@@ -171,6 +171,11 @@ try {
   await page.locator('#after').setInputFiles(join(root, 'examples', 'after.docx'));
   await page.locator('#equal').check();
   let frame = await runComparison(page, 'accepted', 'accepted');
+  const [wordDownload] = await Promise.all([page.waitForEvent('download'), page.locator('#downloadWord').click()]);
+  assert.equal(wordDownload.suggestedFilename(), 'foliodelta-review.docx');
+  const packet = join(scratch, 'review.docx');
+  await wordDownload.saveAs(packet);
+  assert.deepEqual(await readFile(packet), await readFile(join(root, 'examples', 'review.docx')));
   await filters(frame);
   await runComparison(page, 'original', 'original');
   frame = await runComparison(page, 'original', 'accepted');

@@ -13,6 +13,7 @@ from . import __version__
 from .compare import compare_documents
 from .ooxml import read_docx
 from .report import render_html
+from .review_docx import render_review_docx
 
 
 def _args():
@@ -27,7 +28,7 @@ def _args():
     compare.add_argument("before", type=Path)
     compare.add_argument("after", type=Path)
     compare.add_argument(
-        "--format", choices=("summary", "json", "html"), default="summary"
+        "--format", choices=("summary", "json", "html", "docx"), default="summary"
     )
     compare.add_argument(
         "--before-view", choices=("accepted", "original"), default="accepted"
@@ -85,8 +86,10 @@ def _json(data):
 
 
 def write_result(text, destination, source_paths, force=False):
-    data = text.encode("utf-8")
+    data = text if isinstance(text, bytes) else text.encode("utf-8")
     if destination is None:
+        if isinstance(text, bytes) and (sys.stdout.isatty() or not hasattr(sys.stdout, "buffer")):
+            raise ValueError("Use --output review.docx to save the Word review.")
         if hasattr(sys.stdout, "buffer"):
             sys.stdout.buffer.write(data)
         else:
@@ -167,7 +170,9 @@ def main(argv=None):
         before = read_docx(args.before, revision_view=args.before_view)
         after = read_docx(args.after, revision_view=args.after_view)
         report = compare_documents(before, after, include_equal=args.include_equal)
-        if args.format == "html":
+        if args.format == "docx":
+            result = render_review_docx(report, before_name=args.before.name, after_name=args.after.name)
+        elif args.format == "html":
             result = render_html(
                 report, before_name=args.before.name, after_name=args.after.name
             )

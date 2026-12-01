@@ -1,5 +1,5 @@
 const el = (id) => document.getElementById(id);
-let activeURL;
+let activeURLs = [];
 el('compare').addEventListener('submit', async (event) => {
   event.preventDefault();
   const a = el('before').files[0],
@@ -16,6 +16,7 @@ el('compare').addEventListener('submit', async (event) => {
       method: 'POST',
       body: new Blob([a, b]),
       headers: {
+        Accept: 'application/vnd.foliodelta.review-bundle',
         'Content-Type': 'application/octet-stream',
         'X-Folio-First-Bytes': String(a.size),
         'X-Folio-Token': document.querySelector('meta[name=folio-token]').content,
@@ -30,14 +31,20 @@ el('compare').addEventListener('submit', async (event) => {
       const body = await response.json();
       throw Error(body.error || '无法读取文档。');
     }
-    const next = URL.createObjectURL(await response.blob()),
-      old = activeURL;
-    activeURL = next;
-    el('report').src = next;
+    const bundle = await response.blob();
+    const split = Number(response.headers.get('X-Folio-HTML-Bytes'));
+    if (!Number.isSafeInteger(split) || split <= 0 || split >= bundle.size) throw Error('报告数据不完整。');
+    const html = URL.createObjectURL(bundle.slice(0, split, 'text/html;charset=utf-8'));
+    const word = URL.createObjectURL(bundle.slice(split, bundle.size,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'));
+    for (const url of activeURLs) URL.revokeObjectURL(url);
+    activeURLs = [html, word];
+    el('report').src = html;
     el('report').hidden = false;
-    el('download').href = next;
+    el('download').href = html;
     el('download').hidden = false;
-    if (old) URL.revokeObjectURL(old);
+    el('downloadWord').href = word;
+    el('downloadWord').hidden = false;
     el('status').textContent = '对照完成。可以在下方核对，也可以保存报告。';
   } catch (error) {
     el('status').textContent = '生成失败：' + error.message;

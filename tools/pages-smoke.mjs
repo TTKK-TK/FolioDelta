@@ -44,7 +44,7 @@ async function baseURL() {
 function desktop(left, right, format, view, includeEqual) {
   const args = ['-m', 'foliodelta', 'compare', left, right, '--format', format, '--after-view', view];
   if (includeEqual) args.push('--include-equal');
-  return execFileSync(python, args, { cwd: root, encoding: 'utf8', windowsHide: true });
+  return execFileSync(python, args, { cwd: root, encoding: format === 'docx' ? 'buffer' : 'utf8', windowsHide: true });
 }
 
 function makeLongDocument(template, output) {
@@ -76,7 +76,7 @@ async function download(page, button, file) {
   assert.equal(record.suggestedFilename(), file);
   const path = join(scratch, file);
   await record.saveAs(path);
-  return { path, text: await readFile(path, 'utf8') };
+  return { path, content: await readFile(path, file.endsWith('.docx') ? undefined : 'utf8') };
 }
 
 const routeErrors = [], pageErrors = [], hits = [];
@@ -128,9 +128,11 @@ async function compareFixture(page, left, right, view, equal) {
   assert.equal(await page.locator('#status').getAttribute('data-error'), null, await page.locator('#status').innerText());
   const json = await download(page, '#downloadJSON', 'foliodelta-report.json');
   const html = await download(page, '#downloadHTML', 'foliodelta-report.html');
-  assert.deepEqual(JSON.parse(json.text), JSON.parse(desktop(left, right, 'json', view, equal)));
-  assert.equal(html.text, desktop(left, right, 'html', view, equal));
-  return { data: JSON.parse(json.text), html };
+  const word = await download(page, '#downloadWord', 'foliodelta-review.docx');
+  assert.deepEqual(JSON.parse(json.content), JSON.parse(desktop(left, right, 'json', view, equal)));
+  assert.equal(html.content, desktop(left, right, 'html', view, equal));
+  assert.deepEqual(word.content, desktop(left, right, 'docx', view, equal));
+  return { data: JSON.parse(json.content), html };
 }
 
 try {
@@ -192,7 +194,7 @@ try {
   assert.equal(await bad.locator('#result').isVisible(), false);
   assert.deepEqual(routeErrors, []);
   assert.deepEqual(pageErrors, []);
-  console.log('PASS three comparisons matched desktop JSON and HTML, including math and figure fingerprints');
+  console.log('PASS three comparisons matched desktop JSON, HTML and byte-identical DOCX, including math and figure fingerprints');
   console.log('PASS offline report, file input/drop, 32 MiB cap, malformed input, cancellation, 320px layout');
   console.log('PASS lazy pinned runtime, tampered payload rejected, fixed GET-only request audit');
 } finally {

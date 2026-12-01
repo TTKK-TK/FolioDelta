@@ -12,6 +12,7 @@ from make_figure_examples import example_documents
 from foliodelta.compare import compare_documents
 from foliodelta.ooxml import read_docx
 from foliodelta.report import render_html
+from foliodelta.review_docx import render_review_docx
 
 
 def main():
@@ -44,6 +45,9 @@ def main():
         assets = {
             ROOT / "report.html": html,
             ROOT / "figures.html": figure_html,
+            ROOT / "examples" / "review.docx": render_review_docx(
+                result, before_name="before.docx", after_name="after.docx"
+            ),
             ROOT / "downloads" / app.name: app.read_bytes(),
             ROOT / "downloads" / (app.name + ".sha256"): app.with_name(
                 app.name + ".sha256"

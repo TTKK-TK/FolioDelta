@@ -106,6 +106,7 @@ sys.path.insert(0, '/foliodelta.pyz')
 from foliodelta.ooxml import read_docx
 from foliodelta.compare import compare_documents
 from foliodelta.report import render_html
+from foliodelta.review_docx import render_review_docx
 `);
   files.clear();
   return runtime;
@@ -135,10 +136,12 @@ if len(json_text) > 24 * 1024 * 1024:
 html_text = render_html(report, before_name=s['beforeName'], after_name=s['afterName'])
 if len(json_text) + len(html_text) > 24 * 1024 * 1024:
     raise ValueError('报告超过网页预览上限，请使用离线版。')
+with open('/review.docx', 'wb') as output:
+    output.write(render_review_docx(report, before_name=s['beforeName'], after_name=s['afterName']))
 `);
   return {
     html: python.globals.get('html_text'), json: python.globals.get('json_text'),
-    summary: JSON.parse(python.globals.get('summary_text')),
+    summary: JSON.parse(python.globals.get('summary_text')), word: python.FS.readFile('/review.docx'),
   };
 }
 
@@ -148,7 +151,8 @@ self.onmessage = async ({ data }) => {
       python = await start();
       self.postMessage({ type: 'ready' });
     } else if (data.type === 'compare' && python) {
-      self.postMessage({ type: 'result', ...compare(data) });
+      const result = compare(data);
+      self.postMessage({ type: 'result', ...result }, [result.word.buffer]);
       self.close();
     }
   } catch (error) {

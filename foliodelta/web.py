@@ -12,8 +12,10 @@ from zipfile import BadZipFile
 from .compare import compare_documents
 from .ooxml import read_docx
 from .report import REPORT_SCRIPT_SHA, REPORT_STYLE_SHA, render_html
+from .review_docx import render_review_docx
 
 MAX_INPUT = 32 * 1024 * 1024
+REVIEW_BUNDLE = "application/vnd.foliodelta.review-bundle"
 VIEWS = {"accepted", "original"}
 
 
@@ -44,7 +46,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
         # Uploaded filenames and report contents stay out of the access log.
         pass
 
-    def answer(self, code, data, mime, *, policy=None):
+    def answer(self, code, data, mime, *, policy=None, html_length=None):
         self.send_response(code)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(data)))
@@ -53,6 +55,8 @@ class ReviewHandler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         if policy:
             self.send_header("Content-Security-Policy", policy)
+        if html_length is not None:
+            self.send_header("X-Folio-HTML-Bytes", str(html_length))
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(data)
@@ -144,7 +148,12 @@ class ReviewHandler(BaseHTTPRequestHandler):
                 for k, d in (("X-Folio-Before", "Before"), ("X-Folio-After", "After"))
             ]
             rendered = render_html(report, before_name=names[0], after_name=names[1])
-            self.answer(200, rendered.encode("utf-8"), "text/html; charset=utf-8")
+            html = rendered.encode("utf-8")
+            if self.headers.get("Accept") == REVIEW_BUNDLE:
+                packet = render_review_docx(report, before_name=names[0], after_name=names[1])
+                self.answer(200, html + packet, REVIEW_BUNDLE, html_length=len(html))
+            else:
+                self.answer(200, html, "text/html; charset=utf-8")
         except (ValueError, TypeError, OSError, BadZipFile, ParseError) as error:
             if not isinstance(error, (BrokenPipeError, ConnectionResetError)):
                 self.problem(422, str(error))

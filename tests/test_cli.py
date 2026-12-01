@@ -89,5 +89,21 @@ class CliTests(unittest.TestCase):
             )
 
 
+    def test_word_packet_never_replaces_an_input_and_works_as_binary_stdout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            left, right = Path(folder) / A.name, Path(folder) / B.name
+            left.write_bytes(A.read_bytes())
+            right.write_bytes(B.read_bytes())
+            for source in left, right:
+                self.assertEqual(self.call("compare", left, right, "--format", "docx", "-o", source, "--force")[0], 2)
+            self.assertEqual([left.read_bytes(), right.read_bytes()], [A.read_bytes(), B.read_bytes()])
+            out = Path(folder) / "review.docx"
+            self.assertEqual(self.call("compare", left, right, "--format", "docx", "-o", out)[0], 0)
+            pipe = subprocess.run([sys.executable, "-m", "foliodelta", "compare", str(left), str(right),
+                                   "--format", "docx"], cwd=ROOT, capture_output=True, check=True)
+            self.assertEqual(pipe.stdout, out.read_bytes())
+            self.assertEqual(out.read_bytes(), (ROOT / "examples" / "review.docx").read_bytes())
+
+
 if __name__ == "__main__":
     unittest.main()

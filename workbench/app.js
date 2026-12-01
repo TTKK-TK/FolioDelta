@@ -59,19 +59,21 @@ for (const side of ['before', 'after']) {
   });
 }
 
-function showReport({ html, json, summary }) {
+function showReport({ html, json, summary, word }) {
   const next = [
     URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })),
     URL.createObjectURL(new Blob([json], { type: 'application/json;charset=utf-8' })),
+    URL.createObjectURL(new Blob([word], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })),
   ];
   discardDownloads();
   downloads = next;
   el('downloadHTML').href = next[0];
   el('downloadJSON').href = next[1];
+  el('downloadWord').href = next[2];
   el('report').src = next[0];
   el('counts').textContent = `新增 ${summary.added} · 删除 ${summary.removed} · 修改 ${summary.modified} · 移动 ${summary.moved} · 相同 ${summary.equal}`;
   el('result').hidden = false;
-  status('对照完成，可以保存 HTML 或 JSON。');
+  status('对照完成，可以保存 Word、HTML 或 JSON。');
 }
 
 el('compare').addEventListener('submit', event => {

@@ -18,6 +18,7 @@ python foliodelta.pyz serve --open
 
 ```sh
 python foliodelta.pyz compare before.docx after.docx --format html -o report.html
+python foliodelta.pyz compare before.docx after.docx --format docx -o review.docx
 python foliodelta.pyz inspect after.docx --view original --output original.json
 python foliodelta.pyz compare before.docx after.docx --fail-on-change
 ```
@@ -37,7 +38,9 @@ python foliodelta.pyz compare before.docx after.docx --fail-on-change
 | 已有修订 | 可独立选择读每份文件的修订前或接受后视图。 |
 | 内嵌图片 | 用文件摘要识别换图，并比较替代文字、标题、行内或浮动放置方式和显示尺寸。报告只保留元数据。 |
 
-[Word 读取边界](docs/READING.md) · [差异对齐方法](docs/COMPARISON.md) · [报告使用说明](docs/REPORT.md)
+把改动带进 Word 时，在网页点「保存 Word 审阅稿」，可拿到一份能继续批注、打印的独立 DOCX。样例里第 001 条对照集合时间，第 011 条列出公式文字和完整结构摘要。[下载两页 Word 样稿](examples/review.docx) · [审阅稿内容与上限](docs/WORD_REVIEW.md)
+
+[Word 读取边界](docs/READING.md) · [差异对齐方法](docs/COMPARISON.md) · [HTML 报告使用说明](docs/REPORT.md)
 
 **[图片改动示例](https://ttkk-tk.github.io/FolioDelta/figures.html)** 使用两份正文相同的样稿。第一张柱形图换了图像文件，第二张只改替代文字，两处均可用“图片”筛选查看。[样稿及复现方法](docs/FIGURES.md)
 

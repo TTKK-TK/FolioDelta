@@ -33,3 +33,7 @@ jobs:
       - run: node tools/browser-smoke.mjs
         env:
           PYTHON_BIN: python
+      - name: Compare the static Pages workbench against the desktop Python engine
+        run: node tools/pages-smoke.mjs
+        env:
+          PYTHON_BIN: python

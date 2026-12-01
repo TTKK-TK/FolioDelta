@@ -2,11 +2,13 @@
 
 在自己的电脑上比较两份 DOCX，找出文字、表格、段落位置、页眉页脚、原生公式和内嵌图片的变化。结果是一份独立的 HTML，可以搜索、筛选和打印。
 
-**[查看真实样稿的对照报告](https://ttkk-tk.github.io/FolioDelta/report.html)**　·　[下载单文件工具](https://ttkk-tk.github.io/FolioDelta/downloads/foliodelta.pyz)　·　[检查文件摘要](https://ttkk-tk.github.io/FolioDelta/downloads/foliodelta.pyz.sha256)
+**[在浏览器中比较两份 Word](https://ttkk-tk.github.io/FolioDelta/workbench/)**　·　[查看样稿报告](https://ttkk-tk.github.io/FolioDelta/report.html)　·　[下载离线工具](https://ttkk-tk.github.io/FolioDelta/downloads/foliodelta.pyz)　·　[检查文件摘要](https://ttkk-tk.github.io/FolioDelta/downloads/foliodelta.pyz.sha256)
 
 ## 直接使用
 
-电脑需要 Python 3.10 或更新版本。在下载目录运行下面的命令，会打开一个仅限本机访问的页面。选择两份 Word 文件后，可以保存报告。
+网页版可以直接拖入原稿和修订稿，每份上限 32 MiB。首次生成报告时会从 npm 下载并校验 5.34 MiB 的 Python 运行包。两份 DOCX 的文件名和内容只交给浏览器工作线程，完成后可保存 HTML 或 JSON。[网页运行和核对方法](docs/PAGES_WORKBENCH.md)
+
+电脑已有 Python 3.10 或更新版本时，也可以使用离线工具。在下载目录运行下面的命令，会打开一个仅限本机访问的页面。
 
 ```sh
 python foliodelta.pyz serve --open
